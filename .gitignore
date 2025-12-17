@@ -1,0 +1,24 @@
+# Build directory
+build
+
+pico-examples
+pico-sdk
+
+# IDE files
+.vscode/*
+!.vscode/settings.json
+!.vscode/c_cpp_properties.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# macOS
+.DS_Store
+
+# Compiled files
+*.o
+*.elf
+*.bin
+*.hex
+*.uf2
+*.map
+*.dis

@@ -129,6 +129,18 @@
                 <div class="card-label">Charge</div>
                 <div class="card-value"><span id="soc">--</span><span class="card-unit">%</span></div>
             </div>
+            
+            <div class="card" style="background: rgba(255,255,255,0.05);">
+                <div class="card-icon">🔌</div>
+                <div class="card-label">Avg Current (1m)</div>
+                <div class="card-value"><span id="avg_curr">--</span><span class="card-unit">A</span></div>
+            </div>
+
+            <div class="card" style="background: rgba(255,255,255,0.05);">
+                <div class="card-icon">⚠️</div>
+                <div class="card-label">Max Error</div>
+                <div class="card-value"><span id="max_err">--</span><span class="card-unit">%</span></div>
+            </div>
             <div class="card" style="background: rgba(255,255,255,0.05);">
                 <div class="card-icon">⚡</div>
                 <div class="card-label">Capacity (rem/full/des)</div>
@@ -179,11 +191,48 @@
                 </div>
             </div>
             
-             <div class="card" style="background: rgba(255,255,255,0.02);">
+            <div class="card" style="background: rgba(255,255,255,0.02);">
                 <div class="card-icon">⏱️</div>
                 <div class="card-label">Time to Empty (Run)</div>
                 <div style="font-size: 1.5rem;" id="tte">--</div>
                 <div class="card-unit">min</div>
+            </div>
+
+            <div class="card" style="background: rgba(255,255,255,0.02);">
+                <div class="card-icon">⏱️</div>
+                <div class="card-label">Avg TTE / TTF</div>
+                <div style="font-size: 1.2rem;">
+                    E: <span id="avg_tte">--</span> / F: <span id="avg_ttf">--</span>
+                    <span style="font-size: 0.8rem; color: #aaa;">min</span>
+                </div>
+            </div>
+            
+            <div class="card" style="background: rgba(255,255,255,0.02);">
+                <div class="card-icon">🚩</div>
+                <div class="card-label">Status Bits</div>
+                <div style="font-size: 1.5rem; font-family: monospace;" id="status">--</div>
+            </div>
+
+            <div class="card" style="background: rgba(255,255,255,0.02);">
+                <div class="card-icon">🏗️</div>
+                <div class="card-label">Mfg Info</div>
+                <div style="font-size: 0.9rem; color: #ccc;">
+                   <span id="mfg_name">--</span><br>
+                   Model: <span id="dev_name">--</span><br>
+                   Date: <span id="mfg_date">--</span>
+                </div>
+            </div>
+
+            <div class="card" style="background: rgba(255,255,255,0.02);">
+                <div class="card-icon">📐</div>
+                <div class="card-label">Design Voltage</div>
+                <div class="card-value" style="font-size: 1.5rem;"><span id="dvolt">--</span><span class="card-unit">mV</span></div>
+            </div>
+            
+            <div class="card" style="background: rgba(255,255,255,0.02);">
+                <div class="card-icon">🧪</div>
+                <div class="card-label">Chemistry</div>
+                <div style="font-size: 1.5rem; color: #9b59b6;" id="chem">--</div>
             </div>
 
         </div>
@@ -237,9 +286,9 @@
             fetch('/data.shtml')
                 .then(r => r.text())
                 .then(data => {
-                    // Expecting: Volt,Curr,Temp,Soc,Rem,Full,SN,Design,Soh,Cycle,Tte,ChgV,ChgI,MinV,MaxV,MinI,MaxI,Power
+                    // Expecting: Volt,Curr,Temp,Soc,Rem,Full,SN,Design,Soh,Cycle,Tte,ChgV,ChgI,MinV,MaxV,MinI,MaxI,Power,Chem
                     const parts = data.trim().split(',');
-                    if (parts.length >= 18) {
+                    if (parts.length >= 19) {
                         const v = parseFloat(parts[0]).toFixed(2);
                         const i = parseFloat(parts[1]).toFixed(2);
                         const t = parseFloat(parts[2]).toFixed(1);
@@ -268,6 +317,17 @@
                         document.getElementById('max_v').textContent = parts[14];
                         document.getElementById('min_i').textContent = parts[15];
                         document.getElementById('max_i').textContent = parts[16];
+                        document.getElementById('chem').textContent = parts[18];
+                        
+                        document.getElementById('avg_curr').textContent = parts[19];
+                        document.getElementById('max_err').textContent = parts[20];
+                        document.getElementById('avg_tte').textContent = parts[21];
+                        document.getElementById('avg_ttf').textContent = parts[22];
+                        document.getElementById('status').textContent = parts[23];
+                        document.getElementById('dvolt').textContent = parts[24];
+                        document.getElementById('mfg_date').textContent = parts[25];
+                        document.getElementById('mfg_name').textContent = parts[26];
+                        document.getElementById('dev_name').textContent = parts[27];
                         
                         document.getElementById('status-dot').classList.remove('error');
                         document.getElementById('status-text').textContent = 'Connected';

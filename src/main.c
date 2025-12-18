@@ -49,7 +49,17 @@ static const char *ssi_tags[] = {
     "max_v",    // 14
     "min_i",    // 15
     "max_i",    // 16
-    "power"     // 17
+    "power",    // 17
+    "chem",     // 18
+    "avg_curr", // 19
+    "max_err",  // 20
+    "avg_tte",  // 21
+    "avg_ttf",  // 22
+    "status",   // 23
+    "dvolt",    // 24
+    "mfg_date", // 25
+    "mfg_name", // 26
+    "dev_name"  // 27
 };
 
 u16_t ssi_handler(int iIndex, char *pcInsert, int iInsertLen) {
@@ -118,6 +128,38 @@ u16_t ssi_handler(int iIndex, char *pcInsert, int iInsertLen) {
                 float power = bms_data.voltage_v * bms_data.current_a;
                 printed = snprintf(pcInsert, iInsertLen, "%.2f", power);
             }
+            break;
+        case 18: // chem
+            printed = snprintf(pcInsert, iInsertLen, "%s", bms_data.device_chemistry[0] ? bms_data.device_chemistry : "Unknown");
+            break;
+        case 19: // avg_curr
+            printed = snprintf(pcInsert, iInsertLen, "%.2f", bms_data.average_current_a);
+            break;
+        case 20: // max_err
+            printed = snprintf(pcInsert, iInsertLen, "%u", bms_data.max_error_percent);
+            break;
+        case 21: // avg_tte
+            if (bms_data.average_tte == 65535) printed = snprintf(pcInsert, iInsertLen, "--");
+            else printed = snprintf(pcInsert, iInsertLen, "%u", bms_data.average_tte);
+            break;
+        case 22: // avg_ttf
+            if (bms_data.average_ttf == 65535) printed = snprintf(pcInsert, iInsertLen, "--");
+            else printed = snprintf(pcInsert, iInsertLen, "%u", bms_data.average_ttf);
+            break;
+        case 23: // status
+            printed = snprintf(pcInsert, iInsertLen, "0x%04X", bms_data.battery_status);
+            break;
+        case 24: // dvolt
+            printed = snprintf(pcInsert, iInsertLen, "%u", bms_data.design_voltage_mv);
+            break;
+        case 25: // mfg_date
+            printed = snprintf(pcInsert, iInsertLen, "%04d-%02d-%02d", bms_data.mfg_year, bms_data.mfg_month, bms_data.mfg_day);
+            break;
+        case 26: // mfg_name
+            printed = snprintf(pcInsert, iInsertLen, "%s", bms_data.mfg_name[0] ? bms_data.mfg_name : "Unknown");
+            break;
+        case 27: // dev_name
+            printed = snprintf(pcInsert, iInsertLen, "%s", bms_data.device_name[0] ? bms_data.device_name : "Unknown");
             break;
         default:
             printed = snprintf(pcInsert, iInsertLen, "?");

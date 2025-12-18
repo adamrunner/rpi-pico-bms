@@ -26,6 +26,51 @@ static bool smbus_read_word(uint8_t cmd, uint16_t *result) {
     return true;
 }
 
+// Helper to read a block (string) from SMBus
+// SMBus Read Block: [Start] [Addr] [W] [Ack] [Cmd] [Ack] [Start] [Addr] [R] [Ack] [Len] [Ack] [Data0] [Ack] ... [DataN] [Nack] [Stop]
+static bool smbus_read_block(uint8_t cmd, uint8_t *buffer, uint8_t max_len) {
+    int ret;
+    uint8_t len;
+    
+    // Write command
+    ret = i2c_write_blocking(BMS_I2C_PORT, BMS_ADDR, &cmd, 1, true);
+    if (ret != 1) return false;
+    
+    // Read length byte
+    ret = i2c_read_blocking(BMS_I2C_PORT, BMS_ADDR, &len, 1, true);
+    if (ret != 1) return false;
+    
+    if (len == 0) {
+        buffer[0] = '\0';
+        // Still need to read the stop bit/finish the transaction if needed, 
+        // but i2c_read_blocking with false will do that.
+        // Actually, if len is 0, we might still want to do a dummy read or just stop.
+        // Most I2C controllers handle this.
+        return true;
+    }
+
+    // Clip length to buffer size (minus null terminator)
+    uint8_t read_len = (len > max_len - 1) ? (max_len - 1) : len;
+    
+    // Read data
+    ret = i2c_read_blocking(BMS_I2C_PORT, BMS_ADDR, buffer, read_len, (len == read_len) ? false : true);
+    if (ret != read_len) return false;
+    
+    // Null terminate
+    buffer[read_len] = '\0';
+    
+    // If there's more data to read (that we didn't have room for), read it and discard
+    if (len > read_len) {
+        uint8_t dummy;
+        for (uint8_t i = 0; i < (len - read_len); i++) {
+            bool last = (i == (len - read_len - 1));
+            i2c_read_blocking(BMS_I2C_PORT, BMS_ADDR, &dummy, 1, !last);
+        }
+    }
+    
+    return true;
+}
+
 bool bms_init(void) {
     // Initialize I2C0
     i2c_init(BMS_I2C_PORT, BMS_I2C_FREQ);
@@ -107,8 +152,46 @@ bool bms_read_data(bms_data_t *data) {
     } else {
         success = false;
     }
+    
+    // Read Device Chemistry
+    if (!smbus_read_block(SBS_CMD_DEVICE_CHEMISTRY, (uint8_t*)data->device_chemistry, sizeof(data->device_chemistry))) {
+        // Not a critical failure for some batteries, but we'll mark success=false if we want strictness.
+        // For now, let's just null it if it fails.
+        data->device_chemistry[0] = '\0';
+    }
 
     // --- Advanced Fields ---
+    
+    // Average Current (mA -> A)
+    if (smbus_read_word(SBS_CMD_AVG_CURRENT, &raw_val)) {
+        int16_t signed_curr = (int16_t)raw_val;
+        data->average_current_a = signed_curr / 1000.0f;
+    }
+
+    // Max Error (%)
+    if (smbus_read_word(SBS_CMD_MAX_ERROR, &raw_val)) {
+        data->max_error_percent = (uint8_t)raw_val;
+    }
+
+    // Average Time To Empty
+    if (smbus_read_word(SBS_CMD_AVG_TTE, &raw_val)) {
+        data->average_tte = raw_val;
+    }
+
+    // Average Time To Full
+    if (smbus_read_word(SBS_CMD_AVG_TTF, &raw_val)) {
+        data->average_ttf = raw_val;
+    }
+
+    // Battery Status
+    if (smbus_read_word(SBS_CMD_BATT_STATUS, &raw_val)) {
+        data->battery_status = raw_val;
+    }
+
+    // Design Voltage (mV)
+    if (smbus_read_word(SBS_CMD_DESIGN_VOLTAGE, &raw_val)) {
+        data->design_voltage_mv = raw_val;
+    }
 
     // Cycle Count
     if (smbus_read_word(SBS_CMD_CYCLE_COUNT, &raw_val)) {
@@ -134,6 +217,23 @@ bool bms_read_data(bms_data_t *data) {
     if (smbus_read_word(SBS_CMD_CHARGING_VOLTAGE, &raw_val)) {
         data->charge_voltage_mv = raw_val;
     }
+
+    // --- Identity Fields ---
+
+    // Manufacture Date
+    if (smbus_read_word(SBS_CMD_MFG_DATE, &raw_val)) {
+        data->mfg_date_raw = raw_val;
+        // Date is (Year-1980)*512 + Month*32 + Day
+        data->mfg_year = (raw_val >> 9) + 1980;
+        data->mfg_month = (raw_val >> 5) & 0x0F;
+        data->mfg_day = raw_val & 0x1F;
+    }
+
+    // Manufacturer Name
+    smbus_read_block(SBS_CMD_MFG_NAME, (uint8_t*)data->mfg_name, sizeof(data->mfg_name));
+
+    // Device Name
+    smbus_read_block(SBS_CMD_DEV_NAME, (uint8_t*)data->device_name, sizeof(data->device_name));
     
     data->connected = success;
     return success;

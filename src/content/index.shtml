@@ -100,6 +100,52 @@
             50% { opacity: 0.5; }
         }
         .update-time { color: rgba(255,255,255,0.4); font-size: 0.85rem; margin-top: 5px; }
+        
+        /* Status Decoding Styles */
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .status-item {
+            padding: 8px;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.05);
+            font-size: 0.8rem;
+            text-align: center;
+            opacity: 0.3;
+            transition: all 0.3s;
+        }
+        .status-item.active {
+            opacity: 1;
+            background: rgba(46, 204, 113, 0.2);
+            border: 1px solid rgba(46, 204, 113, 0.4);
+            color: #2ecc71;
+        }
+        .status-item.alarm.active {
+            background: rgba(231, 76, 60, 0.2);
+            border: 1px solid rgba(231, 76, 60, 0.4);
+            color: #e74c3c;
+            animation: pulse-red 2s infinite;
+        }
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+            50% { box-shadow: 0 0 10px 0 rgba(231, 76, 60, 0.4); }
+        }
+        .error-code {
+            grid-column: 1 / -1;
+            font-family: monospace;
+            font-size: 0.9rem;
+            color: #aaa;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+        .full-card {
+            margin-top: 20px;
+            width: 100%;
+        }
     </style>
 </head>
 <body>
@@ -208,12 +254,6 @@
             </div>
             
             <div class="card" style="background: rgba(255,255,255,0.02);">
-                <div class="card-icon">🚩</div>
-                <div class="card-label">Status Bits</div>
-                <div style="font-size: 1.5rem; font-family: monospace;" id="status">--</div>
-            </div>
-
-            <div class="card" style="background: rgba(255,255,255,0.02);">
                 <div class="card-icon">🏗️</div>
                 <div class="card-label">Mfg Info</div>
                 <div style="font-size: 0.9rem; color: #ccc;">
@@ -234,7 +274,31 @@
                 <div class="card-label">Chemistry</div>
                 <div style="font-size: 1.5rem; color: #9b59b6;" id="chem">--</div>
             </div>
+        </div>
 
+        <!-- Full-width Status Section -->
+        <div class="card full-card" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.15);">
+            <div class="card-icon">🚩</div>
+            <div class="card-label">Battery Status & Alarms</div>
+            <div style="font-size: 1.2rem; font-family: monospace; margin-bottom: 15px;" id="status">--</div>
+            
+            <div class="status-grid">
+                <!-- Alarms -->
+                <div id="bit-15" class="status-item alarm">Over Charge</div>
+                <div id="bit-14" class="status-item alarm">Term Charge</div>
+                <div id="bit-12" class="status-item alarm">Over Temp</div>
+                <div id="bit-11" class="status-item alarm">Term Dischg</div>
+                <div id="bit-9" class="status-item alarm">Cap Alarm</div>
+                <div id="bit-8" class="status-item alarm">Time Alarm</div>
+                
+                <!-- Status -->
+                <div id="bit-7" class="status-item">Initialized</div>
+                <div id="bit-6" class="status-item">Discharging</div>
+                <div id="bit-5" class="status-item">Fully Charged</div>
+                <div id="bit-4" class="status-item">Fully Dischg</div>
+                
+                <div id="error-msg" class="error-code">Error: None</div>
+            </div>
         </div>
         
         <div class="status">
@@ -270,7 +334,7 @@
         }
 
         function downloadCSV() {
-            const blob = new Blob([csvData.join('\\n')], { type: 'text/csv' });
+            const blob = new Blob([csvData.join('\n')], { type: 'text/csv' });
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.setAttribute('hidden', '');
@@ -279,6 +343,30 @@
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
+        }
+
+        const ERRORS = [
+            "OK", "Busy", "Reserved", "Unsupported Command",
+            "Access Denied", "Overflow/Underflow", "Bad Size", "Unknown Error"
+        ];
+
+        function decodeStatus(val) {
+            // Error Code (bits 0-3)
+            const errCode = val & 0x0F;
+            document.getElementById('error-msg').textContent = "Error: " + (ERRORS[errCode] || "Unknown");
+            
+            // Bits 4-15
+            const bits = [4, 5, 6, 7, 8, 9, 11, 12, 14, 15];
+            bits.forEach(bit => {
+                const el = document.getElementById('bit-' + bit);
+                if (el) {
+                    if ((val >> bit) & 1) {
+                        el.classList.add('active');
+                    } else {
+                        el.classList.remove('active');
+                    }
+                }
+            });
         }
 
         function updateData() {
@@ -328,6 +416,8 @@
                         document.getElementById('mfg_date').textContent = parts[25];
                         document.getElementById('mfg_name').textContent = parts[26];
                         document.getElementById('dev_name').textContent = parts[27];
+                        
+                        decodeStatus(parseInt(parts[23]));
                         
                         document.getElementById('status-dot').classList.remove('error');
                         document.getElementById('status-text').textContent = 'Connected';

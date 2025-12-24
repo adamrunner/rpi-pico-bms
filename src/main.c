@@ -18,6 +18,7 @@
 #include "bms.h"
 #include "relay.h"
 #include "config.h"
+#include "mqtt_ha.h"
 
 // WiFi credentials (passed via CMake)
 #ifndef WIFI_SSID
@@ -387,8 +388,17 @@ int main() {
            ip4addr_ntoa(netif_ip4_addr(netif_list)));
     cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, 0);  // LED off
     
+    // Initialize MQTT for Home Assistant
+    printf("Initializing MQTT...\n");
+    if (mqtt_ha_init()) {
+        printf("MQTT init started (connecting to %s:%d)\n", MQTT_BROKER, MQTT_PORT);
+    } else {
+        printf("WARNING: MQTT init failed\n");
+    }
+    
     // Main loop
     uint32_t last_read = 0;
+    uint32_t last_mqtt_publish = 0;
     bool led_state = false;
     
     while (true) {
@@ -429,18 +439,35 @@ int main() {
                 relay_update_auto(bms_data.soc_percent, bms_data.current_a,
                                   g_config.soc_low_threshold, g_config.soc_high_threshold);
                 
-                printf("V: %.2fV  I: %.2fA  T: %.1fC  SOC: %d%%  Relay: %s  AC_GPIO14: %d\n",
-                       bms_data.voltage_v,
-                       bms_data.current_a,
-                       bms_data.temperature_c,
-                       bms_data.soc_percent,
-                       relay_state_str(relay_get_state()),
-                       relay_is_ac_power_present() ? 1 : 0);
+                // printf("V: %.2fV  I: %.2fA  T: %.1fC  SOC: %d%%  Relay: %s  AC_GPIO14: %d\n",
+                //        bms_data.voltage_v,
+                //        bms_data.current_a,
+                //        bms_data.temperature_c,
+                //        bms_data.soc_percent,
+                //        relay_state_str(relay_get_state()),
+                //        relay_is_ac_power_present() ? 1 : 0);
             } else {
                 bms_ok = false;
                 printf("BMS Read Failed\n");
             }
         }
+        
+        // Publish to MQTT every 5 seconds OR if forced by command
+        if (bms_ok && ((now - last_mqtt_publish >= MQTT_UPDATE_INTERVAL_MS) || g_mqtt_force_update)) {
+            g_mqtt_force_update = false; // Consumed
+            last_mqtt_publish = now;
+            mqtt_ha_publish_state(&bms_data,
+                                  relay_get_state(),
+                                  relay_get_mode(),
+                                  relay_is_ac_power_present(),
+                                  g_config.soc_low_threshold,
+                                  g_config.soc_high_threshold,
+                                  min_voltage, max_voltage,
+                                  min_current, max_current);
+        }
+        
+        // Poll MQTT (handles reconnection, incoming commands)
+        mqtt_ha_poll();
         
         // Process network events
         cyw43_arch_poll();

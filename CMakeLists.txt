@@ -24,19 +24,39 @@ if(NOT DEFINED WIFI_PASSWORD)
     message(WARNING "WIFI_PASSWORD not set, using default")
 endif()
 
+# MQTT configuration - pass via cmake command line
+# cmake -DMQTT_BROKER="homeassistant.localdomain" -DMQTT_USER="user" -DMQTT_PASSWORD="pass" ..
+if(NOT DEFINED MQTT_BROKER)
+    set(MQTT_BROKER "homeassistant.localdomain")
+endif()
+if(NOT DEFINED MQTT_PORT)
+    set(MQTT_PORT 1883)
+endif()
+if(NOT DEFINED MQTT_USER)
+    set(MQTT_USER "")
+endif()
+if(NOT DEFINED MQTT_PASSWORD)
+    set(MQTT_PASSWORD "")
+endif()
+
 # Add executable (source files)
 add_executable(${PROJECT_NAME}
     src/main.c
     src/bms.c
     src/relay.c
     src/config.c
+    src/mqtt_ha.c
 )
 
-# Compile definitions for WiFi
+# Compile definitions for WiFi and MQTT
 target_compile_definitions(${PROJECT_NAME} PRIVATE
     WIFI_SSID=\"${WIFI_SSID}\"
     WIFI_PASSWORD=\"${WIFI_PASSWORD}\"
-    CYW43_HOST_NAME=\"PicoWeather\"
+    CYW43_HOST_NAME=\"PicoBMS\"
+    MQTT_BROKER=\"${MQTT_BROKER}\"
+    MQTT_PORT=${MQTT_PORT}
+    MQTT_USER=\"${MQTT_USER}\"
+    MQTT_PASSWORD=\"${MQTT_PASSWORD}\"
 )
 
 # Include directories
@@ -55,6 +75,7 @@ target_link_libraries(${PROJECT_NAME}
     pico_stdlib
     pico_cyw43_arch_lwip_poll
     pico_lwip_http
+    pico_lwip_mqtt
     hardware_i2c
     hardware_flash
     hardware_sync

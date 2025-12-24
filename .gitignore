@@ -4,6 +4,8 @@ build
 pico-examples
 pico-sdk
 
+build_command.txt
+
 # IDE files
 .vscode/*
 !.vscode/settings.json

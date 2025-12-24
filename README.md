@@ -57,9 +57,33 @@ mkdir -p build && cd build
 cmake -G Ninja \
       -DWIFI_SSID="your-network-name" \
       -DWIFI_PASSWORD="your-password" \
+      -DMQTT_BROKER="homeassistant.local" \
+      -DMQTT_USER="mqtt-user" \
+      -DMQTT_PASSWORD="your-mqtt-password" \
       -DPICO_BOARD=pico_w \
       -S ../ \
       -B .
+
+## Home Assistant Integration
+
+This project supports **Home Assistant MQTT Auto Discovery**. Once connected to your broker, the device will automatically appear in Home Assistant under the "MQTT" integration.
+
+### Features
+- **Plug & Play**: No manual YAML configuration required in Home Assistant.
+- **Sensors**: Reports Voltage, Current, SOC, Temperatures, Capacity, SOH, etc.
+- **Controls**:
+    - **Relay Switch**: Remotely toggle the charging relay (ON/OFF).
+    - **Relay Mode**: Select between Auto, Manual On, Manual Off.
+    - **Thresholds**: Adjust Low/High SOC cutoffs via slider.
+- **Diagnostics**: Reports WiFi RSSI, Memory usage, and connection status.
+
+### Configuration
+The following CMake options are available:
+- `MQTT_BROKER`: Hostname or IP of your MQTT broker (default: `homeassistant.localdomain`)
+- `MQTT_PORT`: Broker port (default: `1883`)
+- `MQTT_USER`: MQTT username (optional)
+- `MQTT_PASSWORD`: MQTT password (optional)
+- `MQTT_Device_Name`: Custom device name (default: "Pico BMS")
 
 # Build
 ninja

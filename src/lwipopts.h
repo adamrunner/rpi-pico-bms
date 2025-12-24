@@ -6,10 +6,10 @@
 #define LWIP_SOCKET                 0
 #define MEM_LIBC_MALLOC             0
 #define MEM_ALIGNMENT               4
-#define MEM_SIZE                    8000
-#define MEMP_NUM_TCP_SEG            32
+#define MEM_SIZE                    65536
+#define MEMP_NUM_TCP_SEG            64
 #define MEMP_NUM_ARP_QUEUE          10
-#define PBUF_POOL_SIZE              24
+#define PBUF_POOL_SIZE              64
 #define LWIP_ARP                    1
 #define LWIP_ETHERNET               1
 #define LWIP_ICMP                   1
@@ -52,5 +52,16 @@
 // Debug off for production
 #define LWIP_DEBUG                  0
 #define HTTPD_DEBUG                 LWIP_DBG_OFF
+
+// =============================================================================
+// MQTT Support
+// =============================================================================
+// MQTT needs additional timeouts beyond what HTTP uses
+// LWIP_NUM_SYS_TIMEOUT_INTERNAL is typically around 6-8, we need more for MQTT
+#define MEMP_NUM_SYS_TIMEOUT        32
+
+// MQTT-specific settings
+#define MQTT_REQ_MAX_IN_FLIGHT      15
+#define MQTT_OUTPUT_RINGBUF_SIZE    4096
 
 #endif /* _LWIPOPTS_H */

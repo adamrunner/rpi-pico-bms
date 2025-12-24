@@ -99,7 +99,7 @@ static void dns_found_cb(const char *name, const ip_addr_t *ipaddr, void *arg);
 static bool mqtt_connect(void);
 static bool publish_discovery_sensor(const char *name, const char *id, const char *unit,
                                      const char *device_class, const char *value_template,
-                                     bool diagnostic);
+                                     int precision, bool diagnostic);
 static bool publish_discovery_binary_sensor(const char *name, const char *id,
                                             const char *device_class, const char *value_template,
                                             bool diagnostic);
@@ -189,88 +189,88 @@ static void process_discovery_step(void) {
 
     switch (disco_state) {
         case DISCO_STATE_VOLTAGE:
-            PUB_CHECK(publish_discovery_sensor("Voltage", "voltage", "V", "voltage", "{{ value_json.voltage }}", false));
+            PUB_CHECK(publish_discovery_sensor("Voltage", "voltage", "V", "voltage", "{{ value_json.voltage }}", 2, false));
             break;
         case DISCO_STATE_CURRENT:
-            PUB_CHECK(publish_discovery_sensor("Current", "current", "A", "current", "{{ value_json.current }}", false));
+            PUB_CHECK(publish_discovery_sensor("Current", "current", "A", "current", "{{ value_json.current }}", 2, false));
             break;
         case DISCO_STATE_POWER:
-            PUB_CHECK(publish_discovery_sensor("Power", "power", "W", "power", "{{ value_json.power }}", false));
+            PUB_CHECK(publish_discovery_sensor("Power", "power", "W", "power", "{{ value_json.power }}", 2, false));
             break;
         case DISCO_STATE_SOC:
-            PUB_CHECK(publish_discovery_sensor("State of Charge", "soc", "%", "battery", "{{ value_json.soc }}", false));
+            PUB_CHECK(publish_discovery_sensor("State of Charge", "soc", "%", "battery", "{{ value_json.soc }}", 0, false));
             break;
         case DISCO_STATE_TEMP:
-            PUB_CHECK(publish_discovery_sensor("Temperature", "temperature", "°C", "temperature", "{{ value_json.temperature }}", false));
+            PUB_CHECK(publish_discovery_sensor("Temperature", "temperature", "°C", "temperature", "{{ value_json.temperature }}", 1, false));
             break;
         case DISCO_STATE_REM_CAP:
-            PUB_CHECK(publish_discovery_sensor("Remaining Capacity", "remaining_capacity", "mAh", NULL, "{{ value_json.remaining_mah }}", false));
+            PUB_CHECK(publish_discovery_sensor("Remaining Capacity", "remaining_capacity", "mAh", NULL, "{{ value_json.remaining_mah }}", 0, false));
             break;
         case DISCO_STATE_FULL_CAP:
-            PUB_CHECK(publish_discovery_sensor("Full Capacity", "full_capacity", "mAh", NULL, "{{ value_json.full_mah }}", false));
+            PUB_CHECK(publish_discovery_sensor("Full Capacity", "full_capacity", "mAh", NULL, "{{ value_json.full_mah }}", 0, false));
             break;
         case DISCO_STATE_SOH:
-            PUB_CHECK(publish_discovery_sensor("State of Health", "soh", "%", NULL, "{{ value_json.soh }}", false));
+            PUB_CHECK(publish_discovery_sensor("State of Health", "soh", "%", NULL, "{{ value_json.soh }}", 0, false));
             break;
         case DISCO_STATE_CYCLE:
-            PUB_CHECK(publish_discovery_sensor("Cycle Count", "cycle_count", "cycles", NULL, "{{ value_json.cycle_count }}", false));
+            PUB_CHECK(publish_discovery_sensor("Cycle Count", "cycle_count", "cycles", NULL, "{{ value_json.cycle_count }}", 0, false));
             break;
         case DISCO_STATE_TTE:
-            PUB_CHECK(publish_discovery_sensor("Time to Empty", "time_to_empty", "min", "duration", "{{ value_json.tte }}", false));
+            PUB_CHECK(publish_discovery_sensor("Time to Empty", "time_to_empty", "min", "duration", "{{ value_json.tte }}", 0, false));
             break;
         case DISCO_STATE_TTF:
-            PUB_CHECK(publish_discovery_sensor("Time to Full", "time_to_full", "min", "duration", "{{ value_json.ttf }}", false));
+            PUB_CHECK(publish_discovery_sensor("Time to Full", "time_to_full", "min", "duration", "{{ value_json.ttf }}", 0, false));
             break;
         case DISCO_STATE_AC_PWR:
             PUB_CHECK(publish_discovery_binary_sensor("AC Power", "ac_power", "plug", "{{ 'ON' if value_json.ac_power else 'OFF' }}", false));
             break;
         case DISCO_STATE_DES_CAP:
-            PUB_CHECK(publish_discovery_sensor("Design Capacity", "design_capacity", "mAh", NULL, "{{ value_json.design_mah }}", true));
+            PUB_CHECK(publish_discovery_sensor("Design Capacity", "design_capacity", "mAh", NULL, "{{ value_json.design_mah }}", 0, true));
             break;
         case DISCO_STATE_DES_VOLT:
-            PUB_CHECK(publish_discovery_sensor("Design Voltage", "design_voltage", "mV", NULL, "{{ value_json.design_voltage_mv }}", true));
+            PUB_CHECK(publish_discovery_sensor("Design Voltage", "design_voltage", "mV", NULL, "{{ value_json.design_voltage_mv }}", 0, true));
             break;
         case DISCO_STATE_CHEM:
-            PUB_CHECK(publish_discovery_sensor("Chemistry", "chemistry", NULL, NULL, "{{ value_json.chemistry }}", true));
+            PUB_CHECK(publish_discovery_sensor("Chemistry", "chemistry", NULL, NULL, "{{ value_json.chemistry }}", -1, true));
             break;
         case DISCO_STATE_CHG_VOLT:
-            PUB_CHECK(publish_discovery_sensor("Charge Voltage", "charge_voltage", "mV", NULL, "{{ value_json.charge_voltage_mv }}", true));
+            PUB_CHECK(publish_discovery_sensor("Charge Voltage", "charge_voltage", "mV", NULL, "{{ value_json.charge_voltage_mv }}", 0, true));
             break;
         case DISCO_STATE_CHG_CURR:
-            PUB_CHECK(publish_discovery_sensor("Charge Current", "charge_current", "mA", NULL, "{{ value_json.charge_current_ma }}", true));
+            PUB_CHECK(publish_discovery_sensor("Charge Current", "charge_current", "mA", NULL, "{{ value_json.charge_current_ma }}", 0, true));
             break;
         case DISCO_STATE_STATUS:
-            PUB_CHECK(publish_discovery_sensor("Battery Status", "battery_status", NULL, NULL, "{{ value_json.battery_status }}", true));
+            PUB_CHECK(publish_discovery_sensor("Battery Status", "battery_status", NULL, NULL, "{{ value_json.battery_status }}", -1, true));
             break;
         case DISCO_STATE_MAX_ERR:
-            PUB_CHECK(publish_discovery_sensor("Max Error", "max_error", "%", NULL, "{{ value_json.max_error }}", true));
+            PUB_CHECK(publish_discovery_sensor("Max Error", "max_error", "%", NULL, "{{ value_json.max_error }}", 0, true));
             break;
         case DISCO_STATE_SERIAL:
-            PUB_CHECK(publish_discovery_sensor("Serial Number", "serial_number", NULL, NULL, "{{ value_json.serial_number }}", true));
+            PUB_CHECK(publish_discovery_sensor("Serial Number", "serial_number", NULL, NULL, "{{ value_json.serial_number }}", -1, true));
             break;
         case DISCO_STATE_MFG:
-            PUB_CHECK(publish_discovery_sensor("Manufacturer", "manufacturer", NULL, NULL, "{{ value_json.manufacturer }}", true));
+            PUB_CHECK(publish_discovery_sensor("Manufacturer", "manufacturer", NULL, NULL, "{{ value_json.manufacturer }}", -1, true));
             break;
         case DISCO_STATE_DEV_NAME:
-            PUB_CHECK(publish_discovery_sensor("Device Name", "device_name", NULL, NULL, "{{ value_json.device_name }}", true));
+            PUB_CHECK(publish_discovery_sensor("Device Name", "device_name", NULL, NULL, "{{ value_json.device_name }}", -1, true));
             break;
         case DISCO_STATE_MFG_DATE:
-            PUB_CHECK(publish_discovery_sensor("Manufacture Date", "manufacture_date", NULL, NULL, "{{ value_json.manufacture_date }}", true));
+            PUB_CHECK(publish_discovery_sensor("Manufacture Date", "manufacture_date", NULL, NULL, "{{ value_json.manufacture_date }}", -1, true));
             break;
         case DISCO_STATE_AVG_CURR:
-            PUB_CHECK(publish_discovery_sensor("Average Current", "average_current", "A", "current", "{{ value_json.average_current }}", true));
+            PUB_CHECK(publish_discovery_sensor("Average Current", "average_current", "A", "current", "{{ value_json.average_current }}", 2, true));
             break;
         case DISCO_STATE_MIN_VOLT:
-            PUB_CHECK(publish_discovery_sensor("Min Voltage", "min_voltage", "V", "voltage", "{{ value_json.min_voltage }}", true));
+            PUB_CHECK(publish_discovery_sensor("Min Voltage", "min_voltage", "V", "voltage", "{{ value_json.min_voltage }}", 2, true));
             break;
         case DISCO_STATE_MAX_VOLT:
-            PUB_CHECK(publish_discovery_sensor("Max Voltage", "max_voltage", "V", "voltage", "{{ value_json.max_voltage }}", true));
+            PUB_CHECK(publish_discovery_sensor("Max Voltage", "max_voltage", "V", "voltage", "{{ value_json.max_voltage }}", 2, true));
             break;
         case DISCO_STATE_MIN_CURR:
-            PUB_CHECK(publish_discovery_sensor("Min Current", "min_current", "A", "current", "{{ value_json.min_current }}", true));
+            PUB_CHECK(publish_discovery_sensor("Min Current", "min_current", "A", "current", "{{ value_json.min_current }}", 2, true));
             break;
         case DISCO_STATE_MAX_CURR:
-            PUB_CHECK(publish_discovery_sensor("Max Current", "max_current", "A", "current", "{{ value_json.max_current }}", true));
+            PUB_CHECK(publish_discovery_sensor("Max Current", "max_current", "A", "current", "{{ value_json.max_current }}", 2, true));
             break;
         case DISCO_STATE_RELAY:
             PUB_CHECK(publish_discovery_binary_sensor("Relay State", "relay_state", "power", "{{ 'ON' if value_json.relay_state else 'OFF' }}", false));
@@ -716,7 +716,7 @@ static void build_device_block(char *buf, size_t len) {
 
 static bool publish_discovery_sensor(const char *name, const char *id, const char *unit,
                                      const char *device_class, const char *value_template,
-                                     bool diagnostic) {
+                                     int precision, bool diagnostic) {
     if (!mqtt_ha_is_connected()) return false;
     
     // Build topic
@@ -727,6 +727,11 @@ static bool publish_discovery_sensor(const char *name, const char *id, const cha
     // Build device block
     char device_block[256];
     build_device_block(device_block, sizeof(device_block));
+    
+    char precision_block[32] = "";
+    if (precision >= 0) {
+        snprintf(precision_block, sizeof(precision_block), "\"sug_dsp_prc\":%d,", precision);
+    }
     
     // Build payload
     int len = snprintf(json_buffer, sizeof(json_buffer),
@@ -739,6 +744,7 @@ static bool publish_discovery_sensor(const char *name, const char *id, const cha
         "%s%s%s"  // unit
         "%s%s%s"  // device_class
         "%s"      // entity_category
+        "%s"      // precision
         "%s"      // device block
         "}",
         name,
@@ -749,6 +755,7 @@ static bool publish_discovery_sensor(const char *name, const char *id, const cha
         unit ? "\"unit_of_meas\":\"" : "", unit ? unit : "", unit ? "\"," : "",
         device_class ? "\"dev_cla\":\"" : "", device_class ? device_class : "", device_class ? "\"," : "",
         diagnostic ? "\"ent_cat\":\"diagnostic\"," : "",
+        precision_block,
         device_block
     );
     

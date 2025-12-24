@@ -28,6 +28,8 @@ endif()
 add_executable(${PROJECT_NAME}
     src/main.c
     src/bms.c
+    src/relay.c
+    src/config.c
 )
 
 # Compile definitions for WiFi
@@ -54,6 +56,8 @@ target_link_libraries(${PROJECT_NAME}
     pico_cyw43_arch_lwip_poll
     pico_lwip_http
     hardware_i2c
+    hardware_flash
+    hardware_sync
 )
 
 # HTTPD content - generate from HTML files
@@ -61,6 +65,8 @@ pico_add_library(pico_httpd_content NOFLAG)
 pico_set_lwip_httpd_content(pico_httpd_content INTERFACE
     ${CMAKE_CURRENT_LIST_DIR}/src/content/index.shtml
     ${CMAKE_CURRENT_LIST_DIR}/src/content/data.shtml
+    ${CMAKE_CURRENT_LIST_DIR}/src/content/relay.shtml
+    ${CMAKE_CURRENT_LIST_DIR}/src/content/relay_data.shtml
     ${CMAKE_CURRENT_LIST_DIR}/src/content/404.html
 )
 target_link_libraries(${PROJECT_NAME} pico_httpd_content)
@@ -71,7 +77,7 @@ pico_add_extra_outputs(${PROJECT_NAME})
 # Print build info
 message(STATUS "")
 message(STATUS "=============================================================")
-message(STATUS "Build for Raspberry Pi Pico W - Weather Station")
+message(STATUS "Build for Raspberry Pi Pico W - Battery Monitor + Relay")
 message(STATUS "WiFi SSID: ${WIFI_SSID}")
 message(STATUS "=============================================================")
 message(STATUS "")

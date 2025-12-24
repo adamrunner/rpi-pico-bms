@@ -1,17 +1,23 @@
 /**
- * Pico W U1LiFe Battery Monitor
+ * Pico W U1LiFe Battery Monitor with Charger Relay Control
  * 
  * WiFi-enabled web server displaying real-time battery data
  * - BMS on I2C0 (GP20=SDA, GP21=SCL)
+ * - Charger relay on GP16
  * - HTTP server with live updating dashboard
+ * - Persistent configuration in flash
  */
 
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
 #include "lwip/apps/httpd.h"
+#include "lwip/pbuf.h"
 #include "bms.h"
+#include "relay.h"
+#include "config.h"
 
 // WiFi credentials (passed via CMake)
 #ifndef WIFI_SSID
@@ -30,7 +36,7 @@ static float min_current = 0.0f;
 static float max_current = 0.0f;
 static bool first_read = true;
 
-// SSI tag handlers
+// SSI tag handlers - extended with relay tags
 static const char *ssi_tags[] = {
     "volt",     // 0
     "curr",     // 1
@@ -59,7 +65,13 @@ static const char *ssi_tags[] = {
     "dvolt",    // 24
     "mfg_date", // 25
     "mfg_name", // 26
-    "dev_name"  // 27
+    "dev_name", // 27
+    // Relay tags
+    "relay",    // 28 - relay state (OPEN/CLOSED)
+    "rmode",    // 29 - relay mode (0/1/2)
+    "soc_lo",   // 30 - SOC low threshold
+    "soc_hi",   // 31 - SOC high threshold
+    "ac_pwr"    // 32 - AC power detected (0/1)
 };
 
 u16_t ssi_handler(int iIndex, char *pcInsert, int iInsertLen) {
@@ -161,6 +173,22 @@ u16_t ssi_handler(int iIndex, char *pcInsert, int iInsertLen) {
         case 27: // dev_name
             printed = snprintf(pcInsert, iInsertLen, "%s", bms_data.device_name[0] ? bms_data.device_name : "Unknown");
             break;
+        // Relay SSI tags
+        case 28: // relay - state string
+            printed = snprintf(pcInsert, iInsertLen, "%s", relay_state_str(relay_get_state()));
+            break;
+        case 29: // rmode - mode number
+            printed = snprintf(pcInsert, iInsertLen, "%d", (int)relay_get_mode());
+            break;
+        case 30: // soc_lo
+            printed = snprintf(pcInsert, iInsertLen, "%d", g_config.soc_low_threshold);
+            break;
+        case 31: // soc_hi
+            printed = snprintf(pcInsert, iInsertLen, "%d", g_config.soc_high_threshold);
+            break;
+        case 32: // ac_pwr
+            printed = snprintf(pcInsert, iInsertLen, "%d", relay_is_ac_power_present() ? 1 : 0);
+            break;
         default:
             printed = snprintf(pcInsert, iInsertLen, "?");
             break;
@@ -169,11 +197,144 @@ u16_t ssi_handler(int iIndex, char *pcInsert, int iInsertLen) {
     return (u16_t)printed;
 }
 
+// =============================================================================
+// POST Handler for Relay Control
+// =============================================================================
+
+#define POST_BUFFER_SIZE 256
+static char post_buffer[POST_BUFFER_SIZE];
+static uint16_t post_buffer_len = 0;
+
+// Helper to parse URL-encoded form parameter
+static bool parse_param(const char *data, const char *key, char *value, size_t value_len) {
+    char search_key[32];
+    snprintf(search_key, sizeof(search_key), "%s=", key);
+    
+    const char *start = strstr(data, search_key);
+    if (!start) return false;
+    
+    start += strlen(search_key);
+    const char *end = strchr(start, '&');
+    if (!end) end = start + strlen(start);
+    
+    size_t len = end - start;
+    if (len >= value_len) len = value_len - 1;
+    
+    strncpy(value, start, len);
+    value[len] = '\0';
+    return true;
+}
+
+// Called when POST request begins
+err_t httpd_post_begin(void *connection, const char *uri, const char *http_request,
+                       u16_t http_request_len, int content_len, char *response_uri,
+                       u16_t response_uri_len, u8_t *post_auto_wnd) {
+    
+    // Only handle /relay_api
+    if (strcmp(uri, "/relay_api") == 0) {
+        printf("POST: relay_api, content_len=%d\n", content_len);
+        post_buffer_len = 0;
+        memset(post_buffer, 0, POST_BUFFER_SIZE);
+        
+        // Response page after POST
+        snprintf(response_uri, response_uri_len, "/relay.shtml");
+        return ERR_OK;
+    }
+    
+    return ERR_VAL;  // Reject unknown POST URIs
+}
+
+// Called when POST data is received
+err_t httpd_post_receive_data(void *connection, struct pbuf *p) {
+    if (p != NULL) {
+        // Copy data to buffer
+        size_t copy_len = p->tot_len;
+        if (post_buffer_len + copy_len > POST_BUFFER_SIZE - 1) {
+            copy_len = POST_BUFFER_SIZE - 1 - post_buffer_len;
+        }
+        
+        pbuf_copy_partial(p, post_buffer + post_buffer_len, copy_len, 0);
+        post_buffer_len += copy_len;
+        post_buffer[post_buffer_len] = '\0';
+        
+        pbuf_free(p);
+    }
+    return ERR_OK;
+}
+
+// Called when POST is finished
+void httpd_post_finished(void *connection, char *response_uri, u16_t response_uri_len) {
+    printf("POST finished: %s\n", post_buffer);
+    
+    char value[16];
+    bool config_changed = false;
+    
+    // Check for toggle command (quick relay control)
+    if (parse_param(post_buffer, "toggle", value, sizeof(value))) {
+        if (strcmp(value, "on") == 0) {
+            relay_set_mode(RELAY_MODE_MANUAL_ON);
+            g_config.relay_mode = RELAY_MODE_MANUAL_ON;
+            config_changed = true;
+            printf("Toggle: Manual ON\n");
+        } else if (strcmp(value, "off") == 0) {
+            relay_set_mode(RELAY_MODE_MANUAL_OFF);
+            g_config.relay_mode = RELAY_MODE_MANUAL_OFF;
+            config_changed = true;
+            printf("Toggle: Manual OFF\n");
+        }
+    }
+    
+    // Check for settings save
+    if (parse_param(post_buffer, "save", value, sizeof(value))) {
+        // Parse mode
+        if (parse_param(post_buffer, "mode", value, sizeof(value))) {
+            int mode = atoi(value);
+            if (mode >= 0 && mode <= 2) {
+                g_config.relay_mode = (uint8_t)mode;
+                relay_set_mode((relay_mode_t)mode);
+                printf("Mode set: %d\n", mode);
+            }
+        }
+        
+        // Parse SOC low threshold
+        if (parse_param(post_buffer, "soc_low", value, sizeof(value))) {
+            int soc = atoi(value);
+            if (soc >= 10 && soc <= 90) {
+                g_config.soc_low_threshold = (uint8_t)soc;
+                printf("SOC low: %d%%\n", soc);
+            }
+        }
+        
+        // Parse SOC high threshold
+        if (parse_param(post_buffer, "soc_high", value, sizeof(value))) {
+            int soc = atoi(value);
+            if (soc >= 50 && soc <= 100) {
+                g_config.soc_high_threshold = (uint8_t)soc;
+                printf("SOC high: %d%%\n", soc);
+            }
+        }
+        
+        config_changed = true;
+    }
+    
+    // Save config if changed
+    if (config_changed) {
+        config_save();
+    }
+    
+    // Set response URI
+    snprintf(response_uri, response_uri_len, "/relay.shtml");
+}
+
+// =============================================================================
+// Main Application
+// =============================================================================
+
 int main() {
     stdio_init_all();
     
     printf("\n==================================\n");
-    printf("Pico W Battery Monitor\n");
+    printf("Pico W Battery Monitor + Relay\n");
     printf("==================================\n\n");
 
     // Initialize WiFi chip
@@ -184,6 +345,15 @@ int main() {
     
     // Enable station mode
     cyw43_arch_enable_sta_mode();
+    
+    // Initialize configuration (load from flash or defaults)
+    printf("Loading configuration...\n");
+    config_init();
+    
+    // Initialize relay control
+    printf("Initializing relay...\n");
+    relay_init();
+    relay_set_mode((relay_mode_t)g_config.relay_mode);
     
     // Initialize BMS
     printf("Initializing BMS...\n");
@@ -213,6 +383,8 @@ int main() {
     http_set_ssi_handler(ssi_handler, ssi_tags, LWIP_ARRAYSIZE(ssi_tags));
     
     printf("HTTP server started\n");
+    printf("Relay control page: http://%s/relay.shtml\n\n",
+           ip4addr_ntoa(netif_ip4_addr(netif_list)));
     cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, 0);  // LED off
     
     // Main loop
@@ -253,11 +425,17 @@ int main() {
                     if (bms_data.current_a > max_current) max_current = bms_data.current_a;
                 }
                 
-                printf("V: %.2fV  I: %.2fA  T: %.1fC  SOC: %d%%\n",
+                // Update relay auto logic
+                relay_update_auto(bms_data.soc_percent, bms_data.current_a,
+                                  g_config.soc_low_threshold, g_config.soc_high_threshold);
+                
+                printf("V: %.2fV  I: %.2fA  T: %.1fC  SOC: %d%%  Relay: %s  AC_GPIO14: %d\n",
                        bms_data.voltage_v,
                        bms_data.current_a,
                        bms_data.temperature_c,
-                       bms_data.soc_percent);
+                       bms_data.soc_percent,
+                       relay_state_str(relay_get_state()),
+                       relay_is_ac_power_present() ? 1 : 0);
             } else {
                 bms_ok = false;
                 printf("BMS Read Failed\n");

@@ -45,6 +45,10 @@
 #define LWIP_HTTPD_MAX_TAG_INSERT_LEN 256
 #define HTTPD_FSDATA_FILE           "pico_fsdata.inc"
 
+// POST support for relay control
+#define LWIP_HTTPD_SUPPORT_POST     1
+#define LWIP_HTTPD_POST_MAX_PAYLOAD_LEN 256
+
 // Debug off for production
 #define LWIP_DEBUG                  0
 #define HTTPD_DEBUG                 LWIP_DBG_OFF

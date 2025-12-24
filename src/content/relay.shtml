@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relay Control - Pico W</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        header {
+            text-align: center;
+            padding: 30px 0;
+        }
+        header h1 {
+            font-size: 2rem;
+            background: linear-gradient(90deg, #f39c12, #e74c3c);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+            margin-bottom: 10px;
+        }
+        .card {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .card h2 {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: rgba(255,255,255,0.8);
+        }
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+        }
+        .status-dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #e74c3c;
+            box-shadow: 0 0 10px rgba(231, 76, 60, 0.5);
+        }
+        .status-dot.closed {
+            background: #2ecc71;
+            box-shadow: 0 0 10px rgba(46, 204, 113, 0.5);
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: rgba(255,255,255,0.7);
+        }
+        .form-group select,
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            background: rgba(0,0,0,0.3);
+            color: #fff;
+            font-size: 1rem;
+        }
+        .form-group input[type="number"] {
+            width: 100px;
+        }
+        .threshold-row {
+            display: flex;
+            gap: 20px;
+        }
+        .threshold-row .form-group {
+            flex: 1;
+        }
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-block;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+        }
+        .btn-success {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            color: white;
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+        }
+        .manual-controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .info-text {
+            color: rgba(255,255,255,0.5);
+            font-size: 0.85rem;
+            margin-top: 10px;
+        }
+        .back-link {
+            color: #3498db;
+            text-decoration: none;
+        }
+        .back-link:hover {
+            text-decoration: underline;
+        }
+        .ac-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 15px;
+            border-radius: 20px;
+            background: rgba(255,255,255,0.1);
+            font-size: 0.9rem;
+        }
+        .ac-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #e74c3c;
+        }
+        .ac-dot.present {
+            background: #2ecc71;
+        }
+        #saveStatus {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 8px;
+            display: none;
+        }
+        #saveStatus.success {
+            background: rgba(46, 204, 113, 0.2);
+            border: 1px solid #2ecc71;
+            color: #2ecc71;
+            display: block;
+        }
+        #saveStatus.error {
+            background: rgba(231, 76, 60, 0.2);
+            border: 1px solid #e74c3c;
+            color: #e74c3c;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>⚡ Charger Relay Control</h1>
+            <p><a href="/" class="back-link">← Back to Dashboard</a></p>
+        </header>
+
+        <div class="card">
+            <h2>Current Status</h2>
+            <div class="status-indicator">
+                <div class="status-dot" id="relay-dot"></div>
+                <span>Relay: <strong id="relay-state">--</strong></span>
+            </div>
+            <div class="ac-status">
+                <div class="ac-dot" id="ac-dot"></div>
+                <span>AC Power: <span id="ac-status">--</span></span>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Control Mode</h2>
+            <div class="form-group">
+                <label for="mode">Operating Mode</label>
+                <select id="mode" name="mode">
+                    <option value="0">Automatic</option>
+                    <option value="1">Manual ON (Charger Connected)</option>
+                    <option value="2">Manual OFF (Charger Disconnected)</option>
+                </select>
+            </div>
+            <p class="info-text">
+                <strong>Automatic:</strong> Starts charging when SOC ≤ low threshold, 
+                stops when SOC ≥ high threshold.
+            </p>
+        </div>
+
+        <div class="card">
+            <h2>SOC Thresholds</h2>
+            <div class="threshold-row">
+                <div class="form-group">
+                    <label for="soc_low">Start Charging Below (%)</label>
+                    <input type="number" id="soc_low" name="soc_low" min="10" max="90" value="30" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="soc_high">Stop Charging Above (%)</label>
+                    <input type="number" id="soc_high" name="soc_high" min="50" max="100" value="95" autocomplete="off">
+                </div>
+            </div>
+            <p class="info-text">
+                Settings are saved to flash and persist across reboots.
+            </p>
+        </div>
+
+        <div class="card">
+            <h2>Actions</h2>
+            <button class="btn btn-primary" onclick="saveSettings()">💾 Save Settings</button>
+            <div id="saveStatus"></div>
+            
+            <h2 style="margin-top: 25px;">Quick Toggle</h2>
+            <div class="manual-controls">
+                <button class="btn btn-success" onclick="toggleRelay('on')">🔌 Connect Charger</button>
+                <button class="btn btn-danger" onclick="toggleRelay('off')">⛔ Disconnect Charger</button>
+            </div>
+            <p class="info-text">Quick toggle temporarily overrides the mode setting.</p>
+        </div>
+    </div>
+
+    <script>
+        // Load current settings on page load
+        function loadSettings() {
+            fetch('/relay_data.shtml')
+                .then(r => r.text())
+                .then(data => {
+                    // Format: relay_state,mode,soc_low,soc_high,ac_power
+                    const parts = data.trim().split(',');
+                    if (parts.length >= 5) {
+                        const relayState = parts[0];
+                        const mode = parseInt(parts[1]);
+                        const socLow = parseInt(parts[2]);
+                        const socHigh = parseInt(parts[3]);
+                        const acPower = parts[4] === '1';
+
+                        // Update status display
+                        document.getElementById('relay-state').textContent = relayState;
+                        const relayDot = document.getElementById('relay-dot');
+                        if (relayState === 'CLOSED') {
+                            relayDot.classList.add('closed');
+                        } else {
+                            relayDot.classList.remove('closed');
+                        }
+
+                        // AC power
+                        document.getElementById('ac-status').textContent = acPower ? 'Detected' : 'Not Detected';
+                        const acDot = document.getElementById('ac-dot');
+                        if (acPower) {
+                            acDot.classList.add('present');
+                        } else {
+                            acDot.classList.remove('present');
+                        }
+
+                        // Form values
+                        document.getElementById('mode').value = mode;
+                        document.getElementById('soc_low').value = socLow;
+                        document.getElementById('soc_high').value = socHigh;
+                    }
+                })
+                .catch(err => console.error('Load error:', err));
+        }
+
+        function saveSettings() {
+            const mode = document.getElementById('mode').value;
+            const socLow = document.getElementById('soc_low').value;
+            const socHigh = document.getElementById('soc_high').value;
+
+            // Validation
+            if (parseInt(socLow) >= parseInt(socHigh)) {
+                showStatus('error', 'Low threshold must be less than high threshold');
+                return;
+            }
+
+            const formData = `mode=${mode}&soc_low=${socLow}&soc_high=${socHigh}&save=1`;
+
+            fetch('/relay_api', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: formData
+            })
+            .then(r => {
+                if (r.ok) {
+                    showStatus('success', 'Settings saved successfully!');
+                    setTimeout(loadSettings, 500);
+                } else {
+                    showStatus('error', 'Failed to save settings');
+                }
+            })
+            .catch(err => {
+                showStatus('error', 'Connection error');
+            });
+        }
+
+        function toggleRelay(action) {
+            const formData = `toggle=${action}`;
+            fetch('/relay_api', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: formData
+            })
+            .then(r => {
+                setTimeout(loadSettings, 300);
+            });
+        }
+
+        function showStatus(type, message) {
+            const el = document.getElementById('saveStatus');
+            el.className = type;
+            el.textContent = message;
+            setTimeout(() => { el.style.display = 'none'; }, 3000);
+        }
+
+        // Initial load and periodic refresh
+        loadSettings();
+        setInterval(loadSettings, 2000);
+    </script>
+</body>
+</html>

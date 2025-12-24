@@ -269,6 +269,18 @@
                 <div class="card-value" style="font-size: 1.5rem;"><span id="dvolt">--</span><span class="card-unit">mV</span></div>
             </div>
             
+            <!-- Charger Relay Status -->
+            <div class="card" style="background: linear-gradient(135deg, rgba(243,156,18,0.2), rgba(231,76,60,0.2)); border: 1px solid rgba(243,156,18,0.3);">
+                <div class="card-icon">⚡</div>
+                <div class="card-label">Charger Relay</div>
+                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+                    <div id="relay-dot" style="width: 15px; height: 15px; border-radius: 50%; background: #e74c3c;"></div>
+                    <span style="font-size: 1.3rem; font-weight: bold;" id="relay-state">--</span>
+                </div>
+                <div style="font-size: 0.9rem; color: #aaa;">Mode: <span id="relay-mode">--</span></div>
+                <a href="/relay.shtml" style="display: inline-block; margin-top: 10px; color: #3498db; text-decoration: none;">⚙️ Control Settings →</a>
+            </div>
+            
             <div class="card" style="background: rgba(255,255,255,0.02);">
                 <div class="card-icon">🧪</div>
                 <div class="card-label">Chemistry</div>
@@ -418,6 +430,24 @@
                         document.getElementById('dev_name').textContent = parts[27];
                         
                         decodeStatus(parseInt(parts[23]));
+                        
+                        // Relay status (parts[28]=state, parts[29]=mode)
+                        if (parts.length >= 30) {
+                            const relayState = parts[28];
+                            const relayMode = parseInt(parts[29]);
+                            document.getElementById('relay-state').textContent = relayState;
+                            const relayDot = document.getElementById('relay-dot');
+                            if (relayDot) {
+                                if (relayState === 'CLOSED') {
+                                    relayDot.style.background = '#2ecc71';
+                                } else {
+                                    relayDot.style.background = '#e74c3c';
+                                }
+                            }
+                            const modeNames = ['Auto', 'Manual ON', 'Manual OFF'];
+                            const modeEl = document.getElementById('relay-mode');
+                            if (modeEl) modeEl.textContent = modeNames[relayMode] || 'Unknown';
+                        }
                         
                         document.getElementById('status-dot').classList.remove('error');
                         document.getElementById('status-text').textContent = 'Connected';

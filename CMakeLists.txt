@@ -46,6 +46,7 @@ add_executable(${PROJECT_NAME}
     src/relay.c
     src/config.c
     src/mqtt_ha.c
+    src/ssd1306.c
 )
 
 # Compile definitions for WiFi and MQTT

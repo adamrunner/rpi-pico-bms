@@ -13,8 +13,8 @@
 
 // I2C Configuration
 #define BMS_I2C_PORT i2c0
-#define BMS_SDA_PIN 20
-#define BMS_SCL_PIN 21
+#define BMS_SDA_PIN 12
+#define BMS_SCL_PIN 13
 #define BMS_I2C_FREQ 100000  // SMBus is typically 100kHz
 
 // SMBus Address for Battery (Standard Smart Battery address)

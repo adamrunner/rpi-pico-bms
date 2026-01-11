@@ -13,6 +13,9 @@ build_command.txt
 !.vscode/launch.json
 !.vscode/tasks.json
 
+# Local cache
+.cache/
+
 # macOS
 .DS_Store
 

@@ -1,19 +1,19 @@
 /**
  * SSD1306 OLED Driver for Raspberry Pi Pico
  * 
- * Implementation for 128x64 OLED via I2C
+ * Implementation for 128x32 OLED via I2C
  */
 
 #include "ssd1306.h"
 #include <string.h>
 #include <stdio.h>
 
-// Screen buffer (128 x 64 bits = 1024 bytes)
-// Pages: 8 pages of 128 bytes each
+// Screen buffer
+// Pages: 4 pages of 128 bytes each for 128x32 (or 8 for 128x64)
 // Each byte represents a vertical column of 8 pixels
 static uint8_t ssd1306_buffer[SSD1306_WIDTH * SSD1306_HEIGHT / 8];
 
-// Basic 5x7 Font (ASCII 32-127)
+// Basic 5x7 Font (ASCII 32-126)
 static const uint8_t font5x7[] = {
     0x00, 0x00, 0x00, 0x00, 0x00, // SPACE
     0x00, 0x00, 0x5F, 0x00, 0x00, // !
@@ -75,7 +75,7 @@ static const uint8_t font5x7[] = {
     0x07, 0x08, 0x70, 0x08, 0x07, // Y
     0x61, 0x51, 0x49, 0x45, 0x43, // Z
     0x00, 0x7F, 0x41, 0x41, 0x00, // [
-    0x02, 0x04, 0x08, 0x10, 0x20, // \ 
+    0x02, 0x04, 0x08, 0x10, 0x20, // backslash
     0x00, 0x41, 0x41, 0x7F, 0x00, // ]
     0x04, 0x02, 0x01, 0x02, 0x04, // ^
     0x40, 0x40, 0x40, 0x40, 0x40, // _
@@ -163,7 +163,7 @@ void ssd1306_init(void) {
     ssd1306_send_cmd(0x80); // Suggested ratio 0x80
     
     ssd1306_send_cmd(0xA8); // Set Multiplex Ratio
-    ssd1306_send_cmd(0x3F); // 1/64 duty (for 64 lines)
+    ssd1306_send_cmd(SSD1306_HEIGHT - 1); // 1/32 duty (for 32 lines) or 1/64 for 64 lines
     
     ssd1306_send_cmd(0xD3); // Set Display Offset
     ssd1306_send_cmd(0x00); // No offset
@@ -180,8 +180,8 @@ void ssd1306_init(void) {
     
     ssd1306_send_cmd(0xC8); // COM Output Scan Direction (COM63 to COM0)
     
-    ssd1306_send_cmd(0xDA); // Set COM Pins capabilities
-    ssd1306_send_cmd(0x12);
+    ssd1306_send_cmd(0xDA); // Set COM Pins configuration
+    ssd1306_send_cmd(0x02); // Sequential COM pin config for 128x32
     
     ssd1306_send_cmd(0x81); // Set Contrast Control
     ssd1306_send_cmd(0xCF);
@@ -211,6 +211,16 @@ void ssd1306_fill(bool on) {
 }
 
 void ssd1306_show(void) {
+    // Set column address range (0-127)
+    ssd1306_send_cmd(0x21);  // Set Column Address
+    ssd1306_send_cmd(0);     // Start column
+    ssd1306_send_cmd(SSD1306_WIDTH - 1);  // End column
+    
+    // Set page address range (0-3 for 32 lines, 0-7 for 64 lines)
+    ssd1306_send_cmd(0x22);  // Set Page Address
+    ssd1306_send_cmd(0);     // Start page
+    ssd1306_send_cmd((SSD1306_HEIGHT / 8) - 1);  // End page
+    
     uint8_t payload[sizeof(ssd1306_buffer) + 1];
     payload[0] = 0x40; // Data byte
     memcpy(&payload[1], ssd1306_buffer, sizeof(ssd1306_buffer));
@@ -271,18 +281,32 @@ void ssd1306_draw_string(int x, int y, const char *str) {
 
 void ssd1306_test_pattern(void) {
     ssd1306_clear();
-    ssd1306_draw_string(0, 0, "SSD1306 OLED Test");
-    ssd1306_draw_string(0, 10, "Hello World from");
-    ssd1306_draw_string(0, 20, "Raspberry Pi Pico!");
+    ssd1306_draw_string(0, 0, "Pico W Battery");
+    ssd1306_draw_string(0, 12, "Monitor v1.0");
+    ssd1306_draw_string(0, 24, "Initializing...");
+    ssd1306_show();
+}
+
+void ssd1306_show_bms_data(float voltage, float current, int soc, float temp) {
+    char buf[22];  // Max 21 chars for 128px width (128/6=21)
     
-    // Draw a box
-    for (int x = 0; x < 128; x++) {
-        ssd1306_draw_pixel(x, 32, true);
-        ssd1306_draw_pixel(x, 63, true);
-    }
-    for (int y = 32; y < 64; y++) {
-        ssd1306_draw_pixel(0, y, true);
-        ssd1306_draw_pixel(127, y, true);
+    ssd1306_clear();
+    
+    // Line 1: Voltage and Current
+    snprintf(buf, sizeof(buf), "%.2fV  %.2fA", voltage, current);
+    ssd1306_draw_string(0, 0, buf);
+    
+    // Line 2: SOC and Temperature  
+    snprintf(buf, sizeof(buf), "SOC:%d%%  %.1fC", soc, temp);
+    ssd1306_draw_string(0, 12, buf);
+    
+    // Line 3: Status indicator
+    if (current > 0.1f) {
+        ssd1306_draw_string(0, 24, "Charging");
+    } else if (current < -0.1f) {
+        ssd1306_draw_string(0, 24, "Discharging");
+    } else {
+        ssd1306_draw_string(0, 24, "Idle");
     }
     
     ssd1306_show();

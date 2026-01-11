@@ -293,22 +293,22 @@ static void process_discovery_step(void) {
             break;
         case DISCO_STATE_SUB_RELAY:
             snprintf(topic_buffer, sizeof(topic_buffer), "%s/%s/relay/set", MQTT_STATE_PREFIX, device_id);
-            printf("MQTT: Subscribing to %s\n", topic_buffer);
+            // printf("MQTT: Subscribing to %s\n", topic_buffer);
             if (mqtt_subscribe(mqtt_client, topic_buffer, 1, mqtt_sub_request_cb, NULL) != ERR_OK) return;
             break;
         case DISCO_STATE_SUB_MODE:
             snprintf(topic_buffer, sizeof(topic_buffer), "%s/%s/relay_mode/set", MQTT_STATE_PREFIX, device_id);
-            printf("MQTT: Subscribing to %s\n", topic_buffer);
+            // printf("MQTT: Subscribing to %s\n", topic_buffer);
             if (mqtt_subscribe(mqtt_client, topic_buffer, 1, mqtt_sub_request_cb, NULL) != ERR_OK) return;
             break;
         case DISCO_STATE_SUB_SOC_LO:
             snprintf(topic_buffer, sizeof(topic_buffer), "%s/%s/soc_low/set", MQTT_STATE_PREFIX, device_id);
-            printf("MQTT: Subscribing to %s\n", topic_buffer);
+            // printf("MQTT: Subscribing to %s\n", topic_buffer);
             if (mqtt_subscribe(mqtt_client, topic_buffer, 1, mqtt_sub_request_cb, NULL) != ERR_OK) return;
             break;
         case DISCO_STATE_SUB_SOC_HI:
             snprintf(topic_buffer, sizeof(topic_buffer), "%s/%s/soc_high/set", MQTT_STATE_PREFIX, device_id);
-            printf("MQTT: Subscribing to %s\n", topic_buffer);
+            // printf("MQTT: Subscribing to %s\n", topic_buffer);
             if (mqtt_subscribe(mqtt_client, topic_buffer, 1, mqtt_sub_request_cb, NULL) != ERR_OK) return;
             break;
         default:
@@ -759,7 +759,7 @@ static bool publish_discovery_sensor(const char *name, const char *id, const cha
         device_block
     );
     
-    printf("MQTT PUB: Topic: %s\nPayload: %s\n", topic_buffer, json_buffer);
+    // printf("MQTT PUB: Topic: %s\nPayload: %s\n", topic_buffer, json_buffer);
     err_t err = mqtt_publish(mqtt_client, topic_buffer, json_buffer, len, 1, 1, NULL, NULL);
     if (err != ERR_OK) {
         printf("MQTT PUB FAILED: %d\n", err);

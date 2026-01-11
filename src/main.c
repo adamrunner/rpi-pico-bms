@@ -393,14 +393,20 @@ int main() {
            ip4addr_ntoa(netif_ip4_addr(netif_list)));
     cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, 0);  // LED off
     
-    // Initialize MQTT for Home Assistant
+// Initialize MQTT for Home Assistant
     printf("Initializing MQTT...\n");
     if (mqtt_ha_init()) {
         printf("MQTT init started (connecting to %s:%d)\n", MQTT_BROKER, MQTT_PORT);
     } else {
         printf("WARNING: MQTT init failed\n");
     }
-    
+
+    // Initialize SSD1306 OLED display
+    printf("Initializing SSD1306 OLED...\n");
+    ssd1306_init();
+    ssd1306_test_pattern();
+    printf("OLED test pattern displayed\n");
+
     // Main loop
     uint32_t last_read = 0;
     uint32_t last_mqtt_publish = 0;
@@ -443,6 +449,10 @@ int main() {
                 // Update relay auto logic
                 relay_update_auto(bms_data.soc_percent, bms_data.current_a,
                                   g_config.soc_low_threshold, g_config.soc_high_threshold);
+                
+                // Update OLED display with current BMS data
+                ssd1306_show_bms_data(bms_data.voltage_v, bms_data.current_a,
+                                      bms_data.soc_percent, bms_data.temperature_c);
                 
                 // printf("V: %.2fV  I: %.2fA  T: %.1fC  SOC: %d%%  Relay: %s  AC_GPIO14: %d\n",
                 //        bms_data.voltage_v,

@@ -2,7 +2,7 @@
  * SSD1306 OLED Driver for Raspberry Pi Pico
  * 
  * Interface: I2C
- * Resolution: 128x64
+ * Resolution: 128x32
  */
 
 #ifndef SSD1306_H
@@ -13,7 +13,7 @@
 
 // Configuration
 #define SSD1306_WIDTH       128
-#define SSD1306_HEIGHT      64
+#define SSD1306_HEIGHT      32
 #define SSD1306_I2C_ADDR    0x3C
 
 // I2C Configuration for this project
@@ -38,5 +38,6 @@ void ssd1306_draw_string(int x, int y, const char *str);
 // Basic drawing helpers
 void ssd1306_fill(bool on);
 void ssd1306_test_pattern(void);
+void ssd1306_show_bms_data(float voltage, float current, int soc, float temp);
 
 #endif // SSD1306_H

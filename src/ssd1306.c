@@ -279,6 +279,10 @@ void ssd1306_draw_string(int x, int y, const char *str) {
     }
 }
 
+void ssd1306_set_display(bool on) {
+    ssd1306_send_cmd(on ? 0xAF : 0xAE);
+}
+
 void ssd1306_test_pattern(void) {
     ssd1306_clear();
     ssd1306_draw_string(0, 0, "Pico W Battery");
@@ -300,14 +304,18 @@ void ssd1306_show_bms_data(float voltage, float current, int soc, float temp) {
     snprintf(buf, sizeof(buf), "SOC:%d%%  %.1fC", soc, temp);
     ssd1306_draw_string(0, 12, buf);
     
-    // Line 3: Status indicator
+    // Line 3: Status indicator with wattage
+    const char *status = "Idle";
+    float power_w = 0.0f;
     if (current > 0.1f) {
-        ssd1306_draw_string(0, 24, "Charging");
+        status = "Charging";
+        power_w = voltage * current;
     } else if (current < -0.1f) {
-        ssd1306_draw_string(0, 24, "Discharging");
-    } else {
-        ssd1306_draw_string(0, 24, "Idle");
+        status = "Discharging";
+        power_w = voltage * current;
     }
+    snprintf(buf, sizeof(buf), "%s %.1fW", status, power_w);
+    ssd1306_draw_string(0, 24, buf);
     
     ssd1306_show();
 }

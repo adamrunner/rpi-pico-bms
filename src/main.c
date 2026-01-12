@@ -12,6 +12,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "pico/stdlib.h"
+#include "hardware/timer.h"
 #include "pico/cyw43_arch.h"
 #include "lwip/apps/httpd.h"
 #include "lwip/pbuf.h"
@@ -29,6 +30,13 @@
 #define WIFI_PASSWORD "your_password"
 #endif
 
+#define BUTTON_GPIO 1
+#define BUTTON_DEBOUNCE_MS 30
+#define OLED_SLEEP_TIMEOUT_MS 60000
+
+static volatile bool button_wake_event = false;
+static volatile uint64_t last_button_irq_us = 0;
+
 static bool reserved_addr(uint8_t addr) {
     return (addr & 0x78) == 0 || (addr & 0x78) == 0x78;
 }
@@ -41,6 +49,20 @@ static float max_voltage = 0.0f;
 static float min_current = 0.0f;
 static float max_current = 0.0f;
 static bool first_read = true;
+
+static void button_irq_handler(uint gpio, uint32_t events) {
+    if (gpio != BUTTON_GPIO || (events & GPIO_IRQ_EDGE_FALL) == 0) {
+        return;
+    }
+
+    uint64_t now_us = time_us_64();
+    if (now_us - last_button_irq_us < (BUTTON_DEBOUNCE_MS * 1000ULL)) {
+        return;
+    }
+
+    last_button_irq_us = now_us;
+    button_wake_event = true;
+}
 
 // SSI tag handlers - extended with relay tags
 static const char *ssi_tags[] = {
@@ -407,13 +429,37 @@ int main() {
     ssd1306_test_pattern();
     printf("OLED test pattern displayed\n");
 
+    // Initialize wake button on GP1 (active-low)
+    gpio_init(BUTTON_GPIO);
+    gpio_set_dir(BUTTON_GPIO, GPIO_IN);
+    gpio_pull_up(BUTTON_GPIO);
+    gpio_set_irq_enabled_with_callback(BUTTON_GPIO, GPIO_IRQ_EDGE_FALL, true, &button_irq_handler);
+
     // Main loop
     uint32_t last_read = 0;
     uint32_t last_mqtt_publish = 0;
     bool led_state = false;
+    bool display_awake = true;
+    uint32_t last_activity = to_ms_since_boot(get_absolute_time());
     
     while (true) {
         uint32_t now = to_ms_since_boot(get_absolute_time());
+
+        if (button_wake_event) {
+            button_wake_event = false;
+            last_activity = now;
+            if (!display_awake) {
+                ssd1306_set_display(true);
+                display_awake = true;
+                ssd1306_show_bms_data(bms_data.voltage_v, bms_data.current_a,
+                                      bms_data.soc_percent, bms_data.temperature_c);
+            }
+        }
+
+        if (display_awake && (now - last_activity >= OLED_SLEEP_TIMEOUT_MS)) {
+            ssd1306_set_display(false);
+            display_awake = false;
+        }
         
         // Read sensor every 2 seconds
         if (now - last_read >= 2000) {
@@ -451,8 +497,10 @@ int main() {
                                   g_config.soc_low_threshold, g_config.soc_high_threshold);
                 
                 // Update OLED display with current BMS data
-                ssd1306_show_bms_data(bms_data.voltage_v, bms_data.current_a,
-                                      bms_data.soc_percent, bms_data.temperature_c);
+                if (display_awake) {
+                    ssd1306_show_bms_data(bms_data.voltage_v, bms_data.current_a,
+                                          bms_data.soc_percent, bms_data.temperature_c);
+                }
                 
                 // printf("V: %.2fV  I: %.2fA  T: %.1fC  SOC: %d%%  Relay: %s  AC_GPIO14: %d\n",
                 //        bms_data.voltage_v,

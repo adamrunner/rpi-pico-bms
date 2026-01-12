@@ -34,6 +34,7 @@ void ssd1306_show(void);
 void ssd1306_draw_pixel(int x, int y, bool on);
 void ssd1306_draw_char(int x, int y, char c);
 void ssd1306_draw_string(int x, int y, const char *str);
+void ssd1306_set_display(bool on);
 
 // Basic drawing helpers
 void ssd1306_fill(bool on);

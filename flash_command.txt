@@ -1,0 +1,1 @@
+picotool reboot -f -u && sleep 2 && picotool load build/rpi-pico-test.uf2 && picotool reboot

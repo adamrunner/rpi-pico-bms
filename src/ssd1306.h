@@ -40,5 +40,6 @@ void ssd1306_set_display(bool on);
 void ssd1306_fill(bool on);
 void ssd1306_test_pattern(void);
 void ssd1306_show_bms_data(float voltage, float current, int soc, float temp);
+void ssd1306_show_ip_data(const char *ip_addr);
 
 #endif // SSD1306_H

@@ -319,3 +319,26 @@ void ssd1306_show_bms_data(float voltage, float current, int soc, float temp) {
     
     ssd1306_show();
 }
+
+void ssd1306_show_ip_data(const char *ip_addr) {
+    char buf[22];  // Max 21 chars for 128px width (128/6=21)
+
+    ssd1306_clear();
+
+    // Line 1: Label
+    ssd1306_draw_string(0, 0, "IP Address:");
+
+    // Line 2: IP address value
+    snprintf(buf, sizeof(buf), "%s", ip_addr ? ip_addr : "No IP");
+    ssd1306_draw_string(0, 12, buf);
+
+    // Line 3: Uptime
+    uint32_t uptime_s = to_ms_since_boot(get_absolute_time()) / 1000;
+    uint32_t hours = uptime_s / 3600;
+    uint32_t mins = (uptime_s % 3600) / 60;
+    uint32_t secs = uptime_s % 60;
+    snprintf(buf, sizeof(buf), "Up: %02uh %02um %02us", hours, mins, secs);
+    ssd1306_draw_string(0, 24, buf);
+
+    ssd1306_show();
+}

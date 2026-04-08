@@ -16,6 +16,7 @@
 #include "pico/cyw43_arch.h"
 #include "lwip/apps/httpd.h"
 #include "lwip/pbuf.h"
+#include "lwip/netif.h"
 #include "bms.h"
 #include "relay.h"
 #include "config.h"
@@ -31,11 +32,18 @@
 #endif
 
 #define BUTTON_GPIO 1
-#define BUTTON_DEBOUNCE_MS 30
+#define BUTTON_DEBOUNCE_MS 200
 #define OLED_SLEEP_TIMEOUT_MS 60000
+#define OLED_NUM_SCREENS 2
+
+typedef enum {
+    SCREEN_BMS = 0,
+    SCREEN_IP  = 1
+} oled_screen_t;
 
 static volatile bool button_wake_event = false;
 static volatile uint64_t last_button_irq_us = 0;
+static oled_screen_t current_screen = SCREEN_BMS;
 
 static bool reserved_addr(uint8_t addr) {
     return (addr & 0x78) == 0 || (addr & 0x78) == 0x78;
@@ -449,10 +457,24 @@ int main() {
             button_wake_event = false;
             last_activity = now;
             if (!display_awake) {
+                // Wake display and show BMS screen
                 ssd1306_set_display(true);
                 display_awake = true;
+                current_screen = SCREEN_BMS;
                 ssd1306_show_bms_data(bms_data.voltage_v, bms_data.current_a,
                                       bms_data.soc_percent, bms_data.temperature_c);
+            } else {
+                // Cycle to next screen
+                current_screen = (current_screen + 1) % OLED_NUM_SCREENS;
+                switch (current_screen) {
+                    case SCREEN_BMS:
+                        ssd1306_show_bms_data(bms_data.voltage_v, bms_data.current_a,
+                                              bms_data.soc_percent, bms_data.temperature_c);
+                        break;
+                    case SCREEN_IP:
+                        ssd1306_show_ip_data(ip4addr_ntoa(netif_ip4_addr(netif_list)));
+                        break;
+                }
             }
         }
 
@@ -496,10 +518,17 @@ int main() {
                 relay_update_auto(bms_data.soc_percent, bms_data.current_a,
                                   g_config.soc_low_threshold, g_config.soc_high_threshold);
                 
-                // Update OLED display with current BMS data
+                // Update OLED display with current data for active screen
                 if (display_awake) {
-                    ssd1306_show_bms_data(bms_data.voltage_v, bms_data.current_a,
-                                          bms_data.soc_percent, bms_data.temperature_c);
+                    switch (current_screen) {
+                        case SCREEN_BMS:
+                            ssd1306_show_bms_data(bms_data.voltage_v, bms_data.current_a,
+                                                  bms_data.soc_percent, bms_data.temperature_c);
+                            break;
+                        case SCREEN_IP:
+                            ssd1306_show_ip_data(ip4addr_ntoa(netif_ip4_addr(netif_list)));
+                            break;
+                    }
                 }
                 
                 // printf("V: %.2fV  I: %.2fA  T: %.1fC  SOC: %d%%  Relay: %s  AC_GPIO14: %d\n",
